@@ -1,0 +1,1 @@
+import {Link} from 'react-router-dom'; export default function NotFound(){return <div className="simple-page"><h1>404</h1><p>Page not found.</p><Link className="btn primary" to="/">Back home</Link></div>}

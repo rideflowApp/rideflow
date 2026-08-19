@@ -1,0 +1,1 @@
+import Icon from './Icon'; import {useNavigate} from 'react-router-dom'; export default function Navbar({title,back=true}){const nav=useNavigate(); return <div className="page-nav">{back?<button className="icon-btn" onClick={()=>nav(-1)}><Icon name="arrow-left" size={20}/></button>:<span/>}<h2>{title}</h2><span/></div>}
