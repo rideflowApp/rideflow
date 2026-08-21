@@ -22,16 +22,23 @@ const app = express();
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 const server = createServer(app);
+const allowedOrigin = (origin, callback) => {
+  if (!origin || origin === env.CLIENT_URL || /^https:\/\/[\w-]+\.vercel\.app$/.test(origin)) {
+    callback(null, true);
+    return;
+  }
+  callback(new Error("Origin not allowed by CORS"));
+};
 const io = new Server(server, {
   cors: {
-    origin: env.CLIENT_URL,
+    origin: allowedOrigin,
     methods: ["GET", "POST"]
   }
 });
 
 // Middleware
 app.use(helmet());
-app.use(cors({ origin: env.CLIENT_URL }));
+app.use(cors({ origin: allowedOrigin }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 const uploadDirectory = path.resolve(currentDirectory, "..", "public", "uploads");
