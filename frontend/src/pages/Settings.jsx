@@ -6,7 +6,7 @@ import { Bell, Mail, MapPin, Globe, Coins, ShieldCheck, FileText, Info, LogOut }
 import { useAuth } from '../context/AuthContext';
 
 export default function Settings() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const location = useLocation();
   const [dark, setDark] = useState(() => localStorage.getItem('rideflow_dark') === '1');
   const [notifications, setNotifications] = useState(true);
@@ -21,6 +21,7 @@ export default function Settings() {
   if (new URLSearchParams(location.search).get('section') === 'addresses') return <Addresses />;
 
   const rows = [
+    ...(user?.role === 'driver' ? [['Driver Profile', Settings, '/profile', null, null]] : []),
     ['Notifications', Bell, 'toggle', notifications, setNotifications],
     ['Email Notifications', Mail, 'toggle', emailNotifications, setEmailNotifications],
     ['Location Access', MapPin, 'While Using', null, null],

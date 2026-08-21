@@ -5,7 +5,8 @@ import {
   getUserTrips,
   acceptTrip,
   updateTripStatus,
-  cancelTrip
+  cancelTrip,
+  confirmTripCompletion
 } from "../controllers/tripController.js";
 import { protect } from "../middleware/auth.js";
 
@@ -16,6 +17,7 @@ router.get("/", protect, getUserTrips);
 router.get("/:id", protect, getTrip);
 router.patch("/:id/accept", protect, acceptTrip);
 router.patch("/:id/status", protect, updateTripStatus);
+router.patch("/:id/confirm-completion", protect, confirmTripCompletion);
 router.patch("/:id/cancel", protect, cancelTrip);
 
 export default router;

@@ -5,8 +5,8 @@ import Map from '../components/Map';
 import StatusTimeline from '../components/StatusTimeline';
 import api from '../lib/api';
 
-const nextStatus = { requested: 'accepted', accepted: 'driver_arriving', driver_arriving: 'passenger_picked_up', passenger_picked_up: 'in_transit', in_transit: 'completed' };
-const labels = { accepted: 'Accept trip', driver_arriving: 'Start driving to pickup', passenger_picked_up: 'Mark passenger picked up', in_transit: 'Start trip', completed: 'Complete trip' };
+const nextStatus = { requested: 'accepted', accepted: 'driver_arriving', driver_arriving: 'passenger_picked_up', passenger_picked_up: 'in_transit', in_transit: 'pending_passenger_confirmation' };
+const labels = { accepted: 'Accept trip', driver_arriving: 'Start driving to pickup', passenger_picked_up: 'Mark passenger picked up', in_transit: 'Start trip', pending_passenger_confirmation: 'Request passenger confirmation' };
 
 const formatStatus = (value) => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 

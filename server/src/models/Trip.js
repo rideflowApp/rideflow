@@ -73,6 +73,7 @@ const tripSchema = new mongoose.Schema(
         "driver_arriving",
         "passenger_picked_up",
         "in_transit",
+        "pending_passenger_confirmation",
         "completed",
         "cancelled"
       ],

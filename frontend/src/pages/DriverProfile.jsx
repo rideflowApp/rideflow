@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 import api from '../lib/api';
+import { Pencil } from 'lucide-react';
 
 const emptyForm = {
   fullName: '',
@@ -20,6 +21,7 @@ export default function DriverProfile() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     api.get('/drivers/profile')
@@ -81,13 +83,47 @@ export default function DriverProfile() {
       <div className="page" style={{ maxWidth: 820 }}>
         <div style={{ marginBottom: 22 }}>
           <small style={{ color: '#6737e8', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700 }}>Driver profile</small>
-          <h1 style={{ margin: '8px 0 6px' }}>Your driver details</h1>
-          <p className="muted">Edit your information and submit it for admin review before customers can see changes.</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 14 }}>
+            <div className="avatar large" style={{ width: 88, height: 88, overflow: 'hidden', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+              {form.profilePicture ? <img src={form.profilePicture} alt={`${form.fullName || 'Driver'} profile`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (form.fullName || 'D').charAt(0).toUpperCase()}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <h1 style={{ margin: 0 }}>{form.fullName || 'Driver profile'}</h1>
+              <p className="muted" style={{ margin: '4px 0 0' }}>{form.phone || 'Driver account'}</p>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+            <h2 style={{ margin: '22px 0 6px' }}>Your driver details</h2>
+            {!editing && <button type="button" className="btn primary" onClick={() => setEditing(true)}><Pencil size={16} /> Edit profile</button>}
+          </div>
+          <p className="muted">Review your driver information and vehicle details.</p>
         </div>
 
         {status && <div style={{ background: '#fff7e8', color: '#94621a', border: '1px solid #f5dfb5', borderRadius: 12, padding: 12, marginBottom: 16 }}>{status}</div>}
         {error && <div className="error" style={{ marginBottom: 16 }}>{error}</div>}
 
+        {!editing ? (
+          <div style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 22 }}>
+            <ProfileSection title="Personal information">
+              <Summary label="Full name" value={form.fullName} />
+              <Summary label="Phone" value={form.phone} />
+            </ProfileSection>
+            <ProfileSection title="License">
+              <Summary label="License number" value={form.licenseNumber} />
+              <Summary label="License expiry" value={form.licenseExpiry || 'Not provided'} />
+            </ProfileSection>
+            <ProfileSection title="Vehicle">
+              <Summary label="Vehicle" value={[form.vehicle.make, form.vehicle.model].filter(Boolean).join(' ') || 'Not provided'} />
+              <Summary label="Plate" value={form.vehicle.plate} />
+              <Summary label="Color" value={form.vehicle.color} />
+              <Summary label="Seats" value={form.vehicle.seats} />
+            </ProfileSection>
+            <ProfileSection title="Pricing">
+              <Summary label="Economy price per km" value={form.pricing.economyPerKm || 'Not provided'} />
+              <Summary label="VIP price per km" value={form.pricing.vipPerKm || 'Not provided'} />
+            </ProfileSection>
+          </div>
+        ) : (
         <form onSubmit={submit} className="form" style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 22 }}>
           <h2>Personal information</h2>
           <Field label="Full name" value={form.fullName} onChange={(value) => update(null, 'fullName', value)} />
@@ -114,8 +150,12 @@ export default function DriverProfile() {
           <Field label="Economy price per km" type="number" value={form.pricing.economyPerKm} onChange={(value) => update('pricing', 'economyPerKm', value)} />
           <Field label="VIP price per km" type="number" value={form.pricing.vipPerKm} onChange={(value) => update('pricing', 'vipPerKm', value)} />
 
-          <button className="btn primary full" disabled={saving}>{saving ? 'Submitting...' : 'Submit changes for approval'}</button>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button type="button" className="btn full" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
+            <button className="btn primary full" disabled={saving}>{saving ? 'Submitting...' : 'Submit changes for approval'}</button>
+          </div>
         </form>
+        )}
       </div>
       {showConfirmation && (
         <div role="dialog" aria-modal="true" aria-label="Changes submitted" onClick={() => setShowConfirmation(false)} style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(20, 12, 36, 0.58)', display: 'grid', placeItems: 'center', padding: 20 }}>
@@ -129,6 +169,14 @@ export default function DriverProfile() {
       )}
     </Layout>
   );
+}
+
+function ProfileSection({ title, children }) {
+  return <section style={{ padding: '4px 0 20px', marginBottom: 18, borderBottom: '1px solid #f0edf7' }}><h2 style={{ margin: '0 0 14px' }}>{title}</h2><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>{children}</div></section>;
+}
+
+function Summary({ label, value }) {
+  return <div><small className="muted">{label}</small><div style={{ marginTop: 4, fontWeight: 700 }}>{value || 'Not provided'}</div></div>;
 }
 
 function Field({ label, value, onChange, type = 'text' }) {

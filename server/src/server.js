@@ -34,8 +34,13 @@ app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
-app.use("/uploads", express.static(path.resolve(currentDirectory, "..", "public", "uploads")));
-app.use("/images", express.static(path.resolve(currentDirectory, "..", "..", "frontend", "public", "images")));
+const uploadDirectory = path.resolve(currentDirectory, "..", "public", "uploads");
+const crossOriginFileHeaders = {
+  setHeaders: (response) => response.setHeader("Cross-Origin-Resource-Policy", "cross-origin")
+};
+app.use("/uploads", express.static(uploadDirectory, crossOriginFileHeaders));
+app.use("/images", express.static(path.resolve(currentDirectory, "..", "..", "frontend", "public", "images"), crossOriginFileHeaders));
+app.use("/images", express.static(uploadDirectory, crossOriginFileHeaders));
 
 // Request logging middleware
 app.use((req, res, next) => {
@@ -114,7 +119,8 @@ const startServer = async () => {
       console.log("=================================");
     });
   } catch (error) {
-    console.error("Server startup aborted because MongoDB is unavailable.");
+    console.error("Server startup aborted because MongoDB is unavailable:");
+    console.error(error.message);
     process.exitCode = 1;
   }
 };

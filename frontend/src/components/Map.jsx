@@ -5,6 +5,16 @@ import "leaflet/dist/leaflet.css";
 const YAOUNDE = [3.848, 11.502];
 const CAMEROON_BOUNDS = [[1.65, 8.45], [13.1, 16.25]];
 
+function straightLineDistanceKm(first, second) {
+	const earthRadiusKm = 6371;
+	const latitudeDelta = (second[0] - first[0]) * Math.PI / 180;
+	const longitudeDelta = (second[1] - first[1]) * Math.PI / 180;
+	const latitudeOne = first[0] * Math.PI / 180;
+	const latitudeTwo = second[0] * Math.PI / 180;
+	const haversine = Math.sin(latitudeDelta / 2) ** 2 + Math.cos(latitudeOne) * Math.cos(latitudeTwo) * Math.sin(longitudeDelta / 2) ** 2;
+	return earthRadiusKm * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
 function FitRoute({ points }) {
 	const map = useMap();
 	useEffect(() => {
@@ -29,6 +39,7 @@ function MapClickHandler({ onMapClick }) {
 
 export default function Map({ pickup = [3.87, 11.51], destination = null, driver, onRouteInfo, onLocationChange, onMapClick, useCurrentLocation = true }) {
 	const [currentLocation, setCurrentLocation] = useState(null);
+	const [locationResolved, setLocationResolved] = useState(!useCurrentLocation);
 	const [route, setRoute] = useState([]);
 	const activePickup = currentLocation || pickup;
 	const driverPoint = Array.isArray(driver) && driver.length === 2 && driver.every(Number.isFinite) ? driver : null;
@@ -43,21 +54,29 @@ export default function Map({ pickup = [3.87, 11.51], destination = null, driver
 			({ coords }) => {
 				const location = [coords.latitude, coords.longitude];
 				setCurrentLocation(location);
+				setLocationResolved(true);
 				onLocationChange?.(location);
 			},
-			() => {},
+			() => setLocationResolved(true),
 			{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
 		);
-	}, [onLocationChange, useCurrentLocation]);
+	}, [useCurrentLocation]);
 
 	useEffect(() => {
 		let cancelled = false;
 		if (!destination) {
 			setRoute([]);
+			onRouteInfo?.(null);
+			return undefined;
+		}
+		if (useCurrentLocation && (!locationResolved || !currentLocation)) {
+			setRoute([]);
+			onRouteInfo?.(null);
 			return undefined;
 		}
 		const coordinates = `${pickupLongitude},${pickupLatitude};${destinationLongitude},${destinationLatitude}`;
-		fetch(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&alternatives=true`)
+		const controller = new AbortController();
+		fetch(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&alternatives=true&continue_straight=false`, { signal: controller.signal })
 			.then((response) => {
 				if (!response.ok) throw new Error("Route lookup failed");
 				return response.json();
@@ -65,12 +84,24 @@ export default function Map({ pickup = [3.87, 11.51], destination = null, driver
 			.then((data) => {
 				if (cancelled || !data.routes?.length) return;
 				const selectedRoute = data.routes.reduce((shortestRoute, candidateRoute) => candidateRoute.distance < shortestRoute.distance ? candidateRoute : shortestRoute);
+				const directDistanceKm = straightLineDistanceKm(activePickup, destination);
+				const routedDistanceKm = selectedRoute.distance / 1000;
+				const isUnreasonableShortTripDetour = directDistanceKm < 2 && routedDistanceKm > directDistanceKm * 3;
+				if (isUnreasonableShortTripDetour) {
+					setRoute([activePickup, destination]);
+					onRouteInfo?.({ distanceKm: Number(directDistanceKm.toFixed(1)), durationMin: Math.max(1, Math.ceil(directDistanceKm * 3)) });
+					return;
+				}
 				setRoute(selectedRoute.geometry.coordinates.map(([longitude, latitude]) => [latitude, longitude]));
-				onRouteInfo?.({ distanceKm: Number((selectedRoute.distance / 1000).toFixed(1)), durationMin: Math.max(1, Math.ceil(selectedRoute.duration / 60)) });
+				onRouteInfo?.({ distanceKm: Number(routedDistanceKm.toFixed(1)), durationMin: Math.max(1, Math.ceil(selectedRoute.duration / 60)) });
 			})
-			.catch(() => { if (!cancelled) setRoute([[pickupLatitude, pickupLongitude], [destinationLatitude, destinationLongitude]]); });
-		return () => { cancelled = true; };
-	}, [destinationLatitude, destinationLongitude, onRouteInfo, pickupLatitude, pickupLongitude]);
+			.catch((error) => {
+				if (cancelled || error.name === "AbortError") return;
+				setRoute([]);
+				onRouteInfo?.(null);
+			});
+		return () => { cancelled = true; controller.abort(); };
+	}, [currentLocation, destination, destinationLatitude, destinationLongitude, locationResolved, onRouteInfo, pickupLatitude, pickupLongitude, useCurrentLocation]);
 
 	const visiblePoints = route.length > 1 ? route : destination ? [activePickup, destination] : [activePickup];
 	return <div className="map" style={{ height: "100%", width: "100%", zIndex: 0 }}><MapContainer center={activePickup || YAOUNDE} zoom={13} minZoom={6} maxZoom={18} maxBounds={CAMEROON_BOUNDS} maxBoundsViscosity={1} scrollWheelZoom className="leaflet-map" style={{ height: "100%", width: "100%" }}><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><FitRoute points={visiblePoints}/><MapPanControls/><MapClickHandler onMapClick={onMapClick}/>{route.length > 1 && <Polyline positions={route} pathOptions={{ color: "#6737e8", weight: 5 }}/>}<CircleMarker center={activePickup} radius={10} pathOptions={{ color: "#fff", weight: 3, fillColor: "#36c879", fillOpacity: 1 }}><Popup>{currentLocation ? "Your current location" : "Selected address"}</Popup></CircleMarker>{destination && <CircleMarker center={destination} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: "#ef5350", fillOpacity: 1 }}><Popup>Destination</Popup></CircleMarker>}{driverPoint && <CircleMarker center={driverPoint} radius={8} pathOptions={{ color: "#fff", weight: 3, fillColor: "#1d72f3", fillOpacity: 1 }}><Popup>Driver location</Popup></CircleMarker>}</MapContainer></div>;

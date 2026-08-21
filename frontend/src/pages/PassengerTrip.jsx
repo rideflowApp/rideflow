@@ -15,6 +15,7 @@ export default function PassengerTrip() {
   const [driver, setDriver] = useState(state?.driver || null);
   const [driverLocation, setDriverLocation] = useState(state?.trip?.driverLocation || null);
   const [notAvailable, setNotAvailable] = useState(false);
+  const [confirmingCompletion, setConfirmingCompletion] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -72,7 +73,21 @@ export default function PassengerTrip() {
 
   const status = trip?.status || 'requested';
   const driverName = driver?.fullName || driver?.userId?.fullName || 'Your driver';
-  const vehicle = driver?.vehicle;
+  const vehicle = driver?.vehicle || trip?.driverVehicle;
+  const driverPicture = driver?.profilePicture || driver?.userId?.profilePicture;
+  const vehiclePicture = trip?.driverVehicle?.vehiclePhoto;
+  const confirmCompletion = async () => {
+    setConfirmingCompletion(true);
+    setError('');
+    try {
+      const { data } = await api.patch(`/trips/${trip._id}/confirm-completion`);
+      setTrip(data.trip);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not confirm trip completion.');
+    } finally {
+      setConfirmingCompletion(false);
+    }
+  };
 
   return (
     <Layout>
@@ -94,7 +109,14 @@ export default function PassengerTrip() {
                 <div><b>{status === 'requested' ? 'Waiting for driver acceptance' : driverName}</b><small>{status === 'requested' ? 'Your request has been sent' : `${vehicle?.make || 'Vehicle'} ${vehicle?.model || ''} • ${vehicle?.plate || 'Plate pending'}`}</small></div>
                 <span className={`status ${status === 'requested' ? '' : 'success'}`}>{status === 'requested' ? 'Requested' : status.replaceAll('_', ' ')}</span>
               </div>
+              {status !== 'requested' && <div style={{ display: 'grid', gridTemplateColumns: '2fr 3fr', gap: 18, alignItems: 'center', margin: '18px 0' }}>
+                <div className="avatar large" style={{ width: '100%', aspectRatio: '1', height: 'auto', overflow: 'hidden', display: 'grid', placeItems: 'center' }}>
+                  {driverPicture ? <img src={driverPicture} alt={`${driverName} profile`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : driverName.charAt(0).toUpperCase()}
+                </div>
+                {vehiclePicture && <img src={vehiclePicture} alt={`${vehicle?.make || 'Driver'} vehicle`} style={{ width: '100%', aspectRatio: '1.57', height: 'auto', borderRadius: 14, objectFit: 'cover' }} />}
+              </div>}
               <p className="muted">{status === 'requested' ? 'We are waiting for the selected driver to accept your trip.' : 'Your trip status is updated automatically.'}</p>
+              {status === 'pending_passenger_confirmation' && <div style={{ background: '#fff8e8', border: '1px solid #f2dfb7', borderRadius: 12, padding: 14, margin: '14px 0' }}><strong>Have you arrived?</strong><p className="muted" style={{ margin: '5px 0 12px' }}>The driver marked this trip as finished. Confirm that you reached your destination.</p><button type="button" className="btn primary full" onClick={confirmCompletion} disabled={confirmingCompletion}>{confirmingCompletion ? 'Confirming...' : 'Confirm trip completion'}</button></div>}
               <StatusTimeline current={status} />
               {trip?.fareAmount > 0 && <div className="metrics"><div><b>FCFA {Number(trip.fareAmount).toLocaleString()}</b><small>Fare</small></div><div><b>{trip.distanceKm} km</b><small>Distance</small></div><div><b>{trip.durationMin} min</b><small>Estimate</small></div></div>}
             </>

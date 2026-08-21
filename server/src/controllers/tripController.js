@@ -58,11 +58,13 @@ export const getTrip = async (req, res, next) => {
     }
 
     const driverProfile = trip.driverId
-      ? await Driver.findOne({ userId: trip.driverId }).select("location vehicle pricing")
+      ? await Driver.findOne({ userId: trip.driverId }).select("location vehicle pricing documents.vehiclePhoto")
       : null;
     const tripData = trip.toObject();
     tripData.driverLocation = driverProfile?.location || null;
-    tripData.driverVehicle = driverProfile?.vehicle || null;
+    tripData.driverVehicle = driverProfile?.vehicle
+      ? { ...driverProfile.vehicle.toObject(), vehiclePhoto: driverProfile.documents?.vehiclePhoto || null }
+      : null;
 
     res.json({ trip: tripData });
   } catch (error) {
@@ -129,7 +131,7 @@ export const updateTripStatus = async (req, res, next) => {
       accepted: "driver_arriving",
       driver_arriving: "passenger_picked_up",
       passenger_picked_up: "in_transit",
-      in_transit: "completed"
+      in_transit: "pending_passenger_confirmation"
     };
 
     const trip = await Trip.findById(req.params.id);
@@ -148,10 +150,6 @@ export const updateTripStatus = async (req, res, next) => {
 
     trip.status = status;
 
-    if (status === "completed") {
-      trip.completedAt = new Date();
-    }
-
     await trip.save();
 
     req.io?.to(`passenger:${trip.passengerId}`).emit("trip_status_updated", {
@@ -163,6 +161,37 @@ export const updateTripStatus = async (req, res, next) => {
       message: "Trip status updated",
       trip
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const confirmTripCompletion = async (req, res, next) => {
+  try {
+    const trip = await Trip.findById(req.params.id);
+
+    if (!trip) {
+      return res.status(404).json({ message: "Trip not found" });
+    }
+
+    if (String(trip.passengerId) !== String(req.userId)) {
+      return res.status(403).json({ message: "Only the passenger can confirm trip completion" });
+    }
+
+    if (trip.status !== "pending_passenger_confirmation") {
+      return res.status(400).json({ message: "This trip is not waiting for confirmation" });
+    }
+
+    trip.status = "completed";
+    trip.completedAt = new Date();
+    await trip.save();
+
+    req.io?.to(`driver:${trip.driverId}`).emit("trip_status_updated", {
+      tripId: trip._id,
+      trip
+    });
+
+    res.json({ message: "Trip completed", trip });
   } catch (error) {
     next(error);
   }

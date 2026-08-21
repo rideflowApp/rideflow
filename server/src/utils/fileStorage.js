@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { fileURLToPath } from "url";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
-const imageDirectory = path.resolve(currentDirectory, "..", "..", "..", "frontend", "public", "images");
+const imageDirectory = path.resolve(currentDirectory, "..", "..", "public", "uploads");
 
 export const storeImage = async (value, request) => {
   if (!value || typeof value !== "string" || !value.startsWith("data:")) return value || null;
@@ -17,7 +17,7 @@ export const storeImage = async (value, request) => {
   const filename = `${randomUUID()}.${extension}`;
   await writeFile(path.join(imageDirectory, filename), Buffer.from(match[2], "base64"));
 
-  return `${request.protocol}://${request.get("host")}/images/${filename}`;
+  return `${request.protocol}://${request.get("host")}/uploads/${filename}`;
 };
 
 export const storeImages = async (values, request) => {

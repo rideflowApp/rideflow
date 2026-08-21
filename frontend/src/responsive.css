@@ -464,6 +464,85 @@
     align-items: flex-start;
   }
 
+
+@media (min-width: 701px) {
+  .topbar {
+    height: 78px;
+    padding-inline: clamp(28px, 4vw, 64px);
+  }
+
+  .topbar .brand img {
+    height: 54px !important;
+    max-width: 220px;
+  }
+
+  .screen {
+    min-height: calc(100vh - 78px);
+  }
+
+  .page {
+    width: min(calc(100% - 64px), 1280px);
+    padding: 40px 32px 100px;
+  }
+
+  .admin-dashboard {
+    width: min(calc(100% - 64px), 1440px) !important;
+    max-width: none !important;
+  }
+
+  .admin-dashboard .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+
+  .map-screen > .booking-sheet,
+  .map-screen > .driver-sheet,
+  .map-screen > .center-sheet {
+    padding-inline: clamp(36px, 5vw, 96px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .desktop-nav {
+    gap: 14px;
+    margin-right: 48px;
+  }
+
+  .desktop-nav-item {
+    min-height: 44px;
+    padding-inline: 18px;
+    font-size: 13px;
+  }
+
+  .top-user {
+    font-size: 14px;
+  }
+
+  .map-screen > .map {
+    width: calc(54% - 24px) !important;
+    right: 46% !important;
+  }
+
+  .map-screen > .booking-sheet,
+  .map-screen > .driver-sheet,
+  .map-screen > .center-sheet {
+    left: 54% !important;
+    width: 46% !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .topbar {
+    height: 68px;
+  }
+
+  .topbar .brand img {
+    height: 44px !important;
+  }
+
+  .screen {
+    min-height: calc(100vh - 68px);
+  }
+}
   .saved-address-card .btn {
     flex: 0 0 auto;
     min-height: 40px;

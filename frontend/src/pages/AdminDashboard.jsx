@@ -396,8 +396,18 @@ export default function AdminDashboard() {
                   <div><strong>License expiry</strong><div>{selectedDriver.pendingProfile.licenseExpiry ? new Date(selectedDriver.pendingProfile.licenseExpiry).toLocaleDateString() : 'Not provided'}</div></div>
                   <div><strong>Vehicle</strong><div>{selectedDriver.pendingProfile.vehicle?.make || 'Not provided'} {selectedDriver.pendingProfile.vehicle?.model || ''}</div></div>
                   <div><strong>Plate</strong><div>{selectedDriver.pendingProfile.vehicle?.plate || 'Not provided'}</div></div>
+                  <div><strong>Year / color</strong><div>{selectedDriver.pendingProfile.vehicle?.year || 'Not provided'} / {selectedDriver.pendingProfile.vehicle?.color || 'Not provided'}</div></div>
+                  <div><strong>Type / seats</strong><div>{selectedDriver.pendingProfile.vehicle?.type || 'Not provided'} / {selectedDriver.pendingProfile.vehicle?.seats || 'Not provided'}</div></div>
                   <div><strong>Pricing</strong><div>{currency(selectedDriver.pendingProfile.pricing?.economyPerKm)}/km economy, {currency(selectedDriver.pendingProfile.pricing?.vipPerKm)}/km VIP</div></div>
                   <div><strong>Documents</strong><div>{['licensePhoto', 'vehiclePhoto', 'insuranceDocument'].filter((key) => selectedDriver.pendingProfile.documents?.[key]).length}/3 uploaded</div></div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14, marginTop: 16 }}>
+                  {[
+                    ['Profile picture', selectedDriver.pendingProfile.user?.profilePicture],
+                    ['License photo', selectedDriver.pendingProfile.documents?.licensePhoto],
+                    ['Vehicle photo', selectedDriver.pendingProfile.documents?.vehiclePhoto],
+                    ['Insurance document', selectedDriver.pendingProfile.documents?.insuranceDocument]
+                  ].map(([label, source]) => <div key={label} style={{ border: '1px solid #f2dfb7', borderRadius: 12, padding: 10, background: '#fff' }}><strong>{label}</strong>{source ? <img src={source} alt={label} style={{ display: 'block', width: '100%', height: 150, objectFit: 'contain', borderRadius: 8, marginTop: 8, background: '#f8f6fb' }} /> : <div className="muted" style={{ marginTop: 8 }}>Not provided</div>}</div>)}
                 </div>
               </div>
             )}

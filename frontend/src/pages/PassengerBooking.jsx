@@ -7,14 +7,33 @@ import api from "../lib/api";
 
 const pickup = [3.87, 11.51];
 
-const geocode = async (address) => {
-  const queries = [`${address}, Cameroon`, address, `${address}, Yaounde, Cameroon`];
+const distanceBetween = (first, second) => Math.hypot(first[0] - second[0], first[1] - second[1]);
+
+const geocode = async (address, nearPoint) => {
+  const normalizedAddress = address.toLowerCase();
+  const queries = normalizedAddress.includes('ub')
+    ? [`${address}, Buea, Cameroon`, `${address}, Cameroon`, address]
+    : [`${address}, Cameroon`, address, `${address}, Yaounde, Cameroon`];
+  const candidates = [];
   for (const query of queries) {
-    const params = new URLSearchParams({ format: "jsonv2", q: query, countrycodes: "cm", addressdetails: "1", limit: "1" });
+    const params = new URLSearchParams({ format: "jsonv2", q: query, countrycodes: "cm", addressdetails: "1", limit: "10" });
+    if (normalizedAddress.includes('ub') && nearPoint?.length === 2) {
+      const [latitude, longitude] = nearPoint;
+      params.set('viewbox', `${longitude - 0.15},${latitude + 0.15},${longitude + 0.15},${latitude - 0.15}`);
+    }
     const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
     if (!response.ok) throw new Error("Location lookup failed");
     const results = await response.json();
-    if (results[0]) return [Number(results[0].lat), Number(results[0].lon)];
+    candidates.push(...results);
+  }
+  if (candidates.length) {
+    const selected = nearPoint?.length === 2
+      ? candidates.reduce((nearest, candidate) => {
+        const point = [Number(candidate.lat), Number(candidate.lon)];
+        return distanceBetween(point, nearPoint) < distanceBetween([Number(nearest.lat), Number(nearest.lon)], nearPoint) ? candidate : nearest;
+      })
+      : candidates[0];
+    return [Number(selected.lat), Number(selected.lon)];
   }
   throw new Error("Destination not found in Cameroon. Try a city, neighborhood, or landmark.");
 };
@@ -40,7 +59,7 @@ export default function PassengerBooking() {
     setLoading(true);
     try {
       if (!destination.trim()) throw new Error("Enter a destination first");
-      const point = await geocode(destination.trim());
+      const point = await geocode(destination.trim(), pickupLocation);
       setDestinationPoint(point);
       const { data } = await api.get(`/drivers/available?latitude=${pickupLocation[0]}&longitude=${pickupLocation[1]}`);
       setDrivers(data.drivers || []);
@@ -89,7 +108,7 @@ export default function PassengerBooking() {
     setRouteInfo(null);
     setLoading(true);
     try {
-      const point = await geocode(address);
+      const point = await geocode(address, pickupLocation);
       setDestinationPoint(point);
     } catch (error) {
       setDestinationError(error.message || "Could not find saved address");
