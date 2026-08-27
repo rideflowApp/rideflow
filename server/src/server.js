@@ -16,6 +16,7 @@ import tripRoutes from "./routes/tripRoutes.js";
 import driverRoutes from "./routes/driverRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 
 // Initialize Express app and HTTP server
 const app = express();
@@ -72,6 +73,7 @@ app.use("/api/trips", tripRoutes);
 app.use("/api/drivers", driverRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

@@ -6,7 +6,9 @@ import {
   toggleOnlineStatus,
   getAvailableTrips,
   getDriverStats,
-  getAvailableDrivers
+  getAvailableDrivers,
+  getDriverWallet,
+  requestWithdrawal
 } from "../controllers/driverController.js";
 import { protect, authorize } from "../middleware/auth.js";
 
@@ -19,5 +21,7 @@ router.patch("/online-status", protect, toggleOnlineStatus);
 router.get("/available-trips", protect, getAvailableTrips);
 router.get("/available", protect, getAvailableDrivers);
 router.get("/stats", protect, getDriverStats);
+router.get("/wallet", protect, authorize("driver"), getDriverWallet);
+router.post("/wallet/withdrawals", protect, authorize("driver"), requestWithdrawal);
 
 export default router;

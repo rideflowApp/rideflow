@@ -15,6 +15,7 @@ import {
   LogOut,
   Eye,
   X,
+  KeyRound,
 } from 'lucide-react';
 
 const currency = (value) => `FCFA ${Number(value || 0).toLocaleString()}`;
@@ -32,23 +33,30 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [trips, setTrips] = useState([]);
+  const [withdrawals, setWithdrawals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDriver, setSelectedDriver] = useState(null);
+  const [passwordUser, setPasswordUser] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
 
   const loadDashboard = async () => {
     try {
       setLoading(true);
-      const [statsRes, usersRes, driversRes, tripsRes] = await Promise.all([
+      const [statsRes, usersRes, driversRes, tripsRes, withdrawalsRes] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/users'),
         api.get('/admin/drivers'),
         api.get('/admin/trips'),
+        api.get('/admin/withdrawals'),
       ]);
 
       setStats(statsRes.data.stats || {});
       setUsers(usersRes.data.users || []);
       setDrivers(driversRes.data.drivers || []);
       setTrips(tripsRes.data.trips || []);
+      setWithdrawals(withdrawalsRes.data.withdrawals || []);
     } catch (error) {
       console.error('Failed to load admin dashboard', error);
     } finally {
@@ -128,16 +136,39 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleReviewWithdrawal = async (withdrawalId, status) => {
+    try {
+      await api.patch(`/admin/withdrawals/${withdrawalId}`, { status });
+      await loadDashboard();
+    } catch (error) {
+      console.error(`Failed to ${status} withdrawal`, error);
+    }
+  };
+
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError('');
+    setPasswordMessage('');
+    try {
+      const { data } = await api.patch(`/admin/users/${passwordUser._id}/password`, { password: newPassword });
+      setPasswordMessage(data.message);
+      setNewPassword('');
+    } catch (error) {
+      setPasswordError(error.response?.data?.message || 'Could not change password');
+    }
+  };
+
   const sidebarItems = [
     { key: 'overview', label: 'Overview', icon: LayoutGrid },
     { key: 'users', label: 'Users', icon: Users },
     { key: 'drivers', label: 'Drivers', icon: UserCog },
     { key: 'trips', label: 'Trips', icon: ClipboardList },
+    { key: 'withdrawals', label: 'Withdrawals', icon: WalletCards },
   ];
 
   return (
     <Layout>
-      <div className="page" style={{ maxWidth: 1400, display: 'grid', gap: 20, gridTemplateColumns: '260px minmax(0, 1fr)', alignItems: 'start' }}>
+      <div className="page admin-dashboard" style={{ maxWidth: 1400, display: 'grid', gap: 20, gridTemplateColumns: '260px minmax(0, 1fr)', alignItems: 'start' }}>
         <aside style={{ background: '#1e1532', color: '#fff', borderRadius: 24, padding: 18, minHeight: 720, boxShadow: '0 18px 40px rgba(24, 12, 48, 0.12)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
             <div style={{ width: 38, height: 38, borderRadius: 12, background: 'linear-gradient(135deg, #7c4dff, #6737e8)', display: 'grid', placeItems: 'center', fontWeight: 700 }}>R</div>
@@ -183,7 +214,7 @@ export default function AdminDashboard() {
 
         <main style={{ display: 'grid', gap: 20 }}>
           <div style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 24, padding: 24 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
+            <div className="admin-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
               <div>
                 <small style={{ color: '#6737e8', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 700 }}>Operations overview</small>
                 <h1 style={{ margin: '8px 0 0' }}>Admin Dashboard</h1>
@@ -197,9 +228,9 @@ export default function AdminDashboard() {
               <>
                 {activeTab === 'overview' && (
                   <>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
+                    <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>
                       {cards.map(([label, value, Icon]) => (
-                        <div key={label} style={{ background: '#faf8ff', border: '1px solid #ece7f8', borderRadius: 18, padding: 18 }}>
+                        <div className="stat-card" key={label} style={{ background: '#faf8ff', border: '1px solid #ece7f8', borderRadius: 18, padding: 18 }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                             <small style={{ color: '#7d7c88' }}>{label}</small>
                             <Icon size={18} color="#6737e8" />
@@ -210,8 +241,8 @@ export default function AdminDashboard() {
                     </div>
 
                     <div style={{ display: 'grid', gap: 18, marginTop: 20 }}>
-                      <section style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 20 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <section className="activity-panel" style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 20 }}>
+                        <div className="section-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                           <h3 style={{ margin: 0 }}>Recent Trips</h3>
                           <span className="muted">{trips.length} total</span>
                         </div>
@@ -232,12 +263,12 @@ export default function AdminDashboard() {
 
                 {activeTab === 'users' && (
                   <section style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 20 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                    <div className="section-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                       <h3 style={{ margin: 0 }}>User Information</h3>
                       <span className="muted">{users.length} users</span>
                     </div>
 
-                    <div style={{ overflowX: 'auto' }}>
+                    <div className="admin-table-scroll" style={{ overflowX: 'auto' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <thead>
                           <tr style={{ textAlign: 'left', color: '#7d7c88' }}>
@@ -272,6 +303,10 @@ export default function AdminDashboard() {
                                   )}
                                   <button type="button" onClick={() => handleDeleteUser(user._id)} style={{ border: '1px solid #ebe7f8', background: '#f8f5ff', color: '#6737e8', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
                                     Delete
+                                  </button>
+                                  <button type="button" onClick={() => { setPasswordUser(user); setNewPassword(''); setPasswordError(''); setPasswordMessage(''); }} style={{ border: '1px solid #e5eee9', background: '#f2fbf6', color: '#167a47', borderRadius: 10, padding: '8px 10px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                    <KeyRound size={14} />
+                                    Change password
                                   </button>
                                 </div>
                               </td>
@@ -330,6 +365,21 @@ export default function AdminDashboard() {
                             </tr>
                           ))}
                         </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
+
+                {activeTab === 'withdrawals' && (
+                  <section style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 20 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                      <h3 style={{ margin: 0 }}>Withdrawal Requests</h3>
+                      <span className="muted">{withdrawals.filter((withdrawal) => withdrawal.status === 'pending').length} pending</span>
+                    </div>
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead><tr style={{ textAlign: 'left', color: '#7d7c88' }}><th style={{ padding: '10px 8px' }}>Driver</th><th style={{ padding: '10px 8px' }}>Amount</th><th style={{ padding: '10px 8px' }}>Requested</th><th style={{ padding: '10px 8px' }}>Status</th><th style={{ padding: '10px 8px' }}>Action</th></tr></thead>
+                        <tbody>{withdrawals.map((withdrawal) => <tr key={withdrawal._id} style={{ borderTop: '1px solid #f0edf7' }}><td style={{ padding: '12px 8px' }}>{withdrawal.driverId?.fullName || 'Driver'}<div className="muted">{withdrawal.driverId?.email || ''}</div></td><td style={{ padding: '12px 8px', fontWeight: 700 }}>{currency(withdrawal.amount)}</td><td style={{ padding: '12px 8px' }}>{new Date(withdrawal.createdAt).toLocaleString()}</td><td style={{ padding: '12px 8px' }}><span className={`status ${withdrawal.status === 'approved' ? 'success' : withdrawal.status === 'rejected' ? 'danger' : ''}`}>{withdrawal.status}</span></td><td style={{ padding: '12px 8px' }}>{withdrawal.status === 'pending' && <div style={{ display: 'flex', gap: 8 }}><button type="button" className="btn secondary" onClick={() => handleReviewWithdrawal(withdrawal._id, 'rejected')}>Reject</button><button type="button" className="btn primary" onClick={() => handleReviewWithdrawal(withdrawal._id, 'approved')}>Approve</button></div>}</td></tr>)}</tbody>
                       </table>
                     </div>
                   </section>
@@ -475,6 +525,28 @@ export default function AdminDashboard() {
               ) : !selectedDriver.isVerified && <button type="button" onClick={() => handleVerifyDriver(selectedDriver._id)} style={{ border: 'none', background: '#eafaf1', color: '#167a47', borderRadius: 10, padding: '10px 14px', cursor: 'pointer', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 7 }}><CheckCircle size={15} /> Approve driver</button>}
             </div>
           </section>
+        </div>
+      )}
+      {passwordUser && (
+        <div role="dialog" aria-modal="true" aria-label="Change user password" onClick={() => setPasswordUser(null)} style={{ position: 'fixed', inset: 0, zIndex: 3100, background: 'rgba(20, 12, 36, 0.58)', display: 'grid', placeItems: 'center', padding: 20 }}>
+          <form onSubmit={handleChangePassword} onClick={(event) => event.stopPropagation()} style={{ width: 'min(430px, 100%)', background: '#fff', borderRadius: 18, padding: 24, boxShadow: '0 24px 80px rgba(20, 12, 36, 0.28)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+              <div>
+                <small style={{ color: '#6737e8', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700 }}>Admin action</small>
+                <h2 style={{ margin: '6px 0 4px' }}>Change password</h2>
+                <p className="muted" style={{ margin: 0 }}>{passwordUser.fullName} · {passwordUser.email}</p>
+              </div>
+              <button type="button" onClick={() => setPasswordUser(null)} aria-label="Close change password dialog" style={{ border: '1px solid #ece7f8', background: '#fff', color: '#5f596c', borderRadius: 10, padding: 8, cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+            <label htmlFor="new-password" style={{ marginTop: 20 }}>New password</label>
+            <input id="new-password" type="password" minLength={6} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="At least 6 characters" required autoFocus />
+            {passwordError && <p className="error" role="alert">{passwordError}</p>}
+            {passwordMessage && <p className="status success" role="status">{passwordMessage}</p>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+              <button type="button" className="btn secondary" onClick={() => setPasswordUser(null)}>Cancel</button>
+              <button type="submit" className="btn primary">Update password</button>
+            </div>
+          </form>
         </div>
       )}
     </Layout>

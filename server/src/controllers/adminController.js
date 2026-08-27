@@ -1,6 +1,7 @@
 import User from "../models/User.js";
 import Driver from "../models/Driver.js";
 import Trip from "../models/Trip.js";
+import Withdrawal from "../models/Withdrawal.js";
 
 export const getDashboardStats = async (req, res, next) => {
   try {
@@ -122,6 +123,39 @@ export const getAllTrips = async (req, res, next) => {
   }
 };
 
+export const getWithdrawals = async (req, res, next) => {
+  try {
+    const withdrawals = await Withdrawal.find()
+      .populate("driverId", "fullName email phone")
+      .sort({ createdAt: -1 })
+      .limit(100);
+    res.json({ withdrawals });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const reviewWithdrawal = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    if (!["approved", "rejected"].includes(status)) {
+      return res.status(400).json({ message: "Choose approved or rejected" });
+    }
+
+    const withdrawal = await Withdrawal.findOneAndUpdate(
+      { _id: req.params.withdrawalId, status: "pending" },
+      { status, reviewedBy: req.userId, reviewedAt: new Date() },
+      { new: true }
+    ).populate("driverId", "fullName email phone");
+    if (!withdrawal) {
+      return res.status(404).json({ message: "Pending withdrawal not found" });
+    }
+    res.json({ message: `Withdrawal ${status}`, withdrawal });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deactivateUser = async (req, res, next) => {
   try {
     const user = await User.findByIdAndUpdate(
@@ -145,6 +179,27 @@ export const activateUser = async (req, res, next) => {
     );
 
     res.json({ message: "User activated", user });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changeUserPassword = async (req, res, next) => {
+  try {
+    const { password } = req.body;
+
+    if (!password || password.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters" });
+    }
+
+    const user = await User.findById(req.params.userId).select("+password");
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    user.password = password;
+    await user.save();
+    res.json({ message: "Password changed successfully" });
   } catch (error) {
     next(error);
   }

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Layout from '../components/Layout';
-import Navbar from '../components/Navbar';
 import Map from '../components/Map';
 
 const defaults = { home: '', work: '', school: '' };
@@ -62,33 +61,34 @@ export default function Addresses() {
 
   return (
     <Layout>
-      <div className="page addresses-page">
-        <Navbar title="Saved Addresses" />
-        <p className="muted">Set locations you use often for faster booking.</p>
-        {!editing && <>
-          <div className="saved-address-list">
-            {['home', 'work', 'school'].filter((key) => addresses[key]).map((key) => <div className="saved-address-card" key={key}><div><strong>{key[0].toUpperCase() + key.slice(1)}</strong><p>{addresses[key]}</p></div><button type="button" className="btn secondary" onClick={() => { setSelectedKey(key); setEditing(true); }}>Edit</button></div>)}
-            {!Object.values(addresses).some(Boolean) && <p className="muted">No saved addresses yet.</p>}
-          </div>
-          <button type="button" className="btn primary full" onClick={() => { setSelectedKey(['home', 'work', 'school'].find((key) => !addresses[key]) || 'home'); setEditing(true); }}>+ Add address</button>
-        </>}
-        {editing && <button type="button" className="btn secondary" onClick={() => setEditing(false)} style={{ marginBottom: 12 }}>Back to saved addresses</button>}
-        {editing && <>
-        <div className="address-map" style={{ height: 300, borderRadius: 16, overflow: 'hidden', margin: '18px 0 10px', border: '1px solid #ece7f8' }}>
+      <div className={`address-screen ${editing ? 'address-editing' : ''}`}>
+        <div className="address-content page addresses-page">
+          <p className="muted">Set locations you use often for faster booking.</p>
+          {!editing && <>
+            <div className="saved-address-list">
+              {['home', 'work', 'school'].filter((key) => addresses[key]).map((key) => <div className="saved-address-card" key={key}><div><strong>{key[0].toUpperCase() + key.slice(1)}</strong><p>{addresses[key]}</p></div><button type="button" className="btn secondary" onClick={() => { setSelectedKey(key); setEditing(true); }}>Edit</button></div>)}
+              {!Object.values(addresses).some(Boolean) && <p className="muted">No saved addresses yet.</p>}
+            </div>
+            <button type="button" className="btn primary full" onClick={() => { setSelectedKey(['home', 'work', 'school'].find((key) => !addresses[key]) || 'home'); setEditing(true); }}>+ Add address</button>
+          </>}
+          {editing && <button type="button" className="btn secondary" onClick={() => setEditing(false)} style={{ marginBottom: 12 }}>Back to saved addresses</button>}
+        </div>
+        {editing && <div className="address-map" style={{ position: 'relative', height: 300, borderRadius: 16, overflow: 'hidden', border: '1px solid #ece7f8' }}>
           <Map pickup={selectedPoint || [3.848, 11.502]} useCurrentLocation={false} onMapClick={selectOnMap} />
-        </div>
-        <p className="muted" style={{ fontSize: 12 }}>{mapMessage}</p>
-        <div className="pay-row" style={{ marginBottom: 16 }}>
-          {['home', 'work', 'school'].map((key) => <button key={key} type="button" className={selectedKey === key ? 'selected' : ''} onClick={() => setSelectedKey(key)}>{key[0].toUpperCase() + key.slice(1)}</button>)}
-        </div>
-        <form className="form" onSubmit={save}>
-          <AddressField label="Home address" active={selectedKey === 'home'} value={addresses.home} onFocus={() => setSelectedKey('home')} onChange={(value) => update('home', value)} onShowMap={showTypedAddress} searching={searching} />
-          <AddressField label="Work address" active={selectedKey === 'work'} value={addresses.work} onFocus={() => setSelectedKey('work')} onChange={(value) => update('work', value)} onShowMap={showTypedAddress} searching={searching} />
-          <AddressField label="School address" active={selectedKey === 'school'} value={addresses.school} onFocus={() => setSelectedKey('school')} onChange={(value) => update('school', value)} onShowMap={showTypedAddress} searching={searching} />
-          {saved && <div className="status success">Addresses saved</div>}
-          <button className="btn primary full" type="submit">Save addresses</button>
-        </form>
-        </>}
+        </div>}
+        {editing && <div className="address-form-content">
+          <p className="muted" style={{ fontSize: 12 }}>{mapMessage}</p>
+          <div className="pay-row" style={{ marginBottom: 16 }}>
+            {['home', 'work', 'school'].map((key) => <button key={key} type="button" className={selectedKey === key ? 'selected' : ''} onClick={() => setSelectedKey(key)}>{key[0].toUpperCase() + key.slice(1)}</button>)}
+          </div>
+          <form className="form" onSubmit={save}>
+            <AddressField label="Home address" active={selectedKey === 'home'} value={addresses.home} onFocus={() => setSelectedKey('home')} onChange={(value) => update('home', value)} onShowMap={showTypedAddress} searching={searching} />
+            <AddressField label="Work address" active={selectedKey === 'work'} value={addresses.work} onFocus={() => setSelectedKey('work')} onChange={(value) => update('work', value)} onShowMap={showTypedAddress} searching={searching} />
+            <AddressField label="School address" active={selectedKey === 'school'} value={addresses.school} onFocus={() => setSelectedKey('school')} onChange={(value) => update('school', value)} onShowMap={showTypedAddress} searching={searching} />
+            {saved && <div className="status success">Addresses saved</div>}
+            <button className="btn primary full" type="submit">Save addresses</button>
+          </form>
+        </div>}
       </div>
     </Layout>
   );

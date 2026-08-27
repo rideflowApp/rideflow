@@ -1,11 +1,9 @@
 import Layout from '../components/Layout';
-import Navbar from '../components/Navbar';
 
 export default function InfoPage({ title, intro, sections = [] }) {
   return (
-    <Layout>
+    <Layout title={title}>
       <div className="page">
-        <Navbar title={title} />
 
         {intro && <p className="muted" style={{ marginBottom: 20 }}>{intro}</p>}
 

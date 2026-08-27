@@ -63,7 +63,7 @@ export default function DriverTrip() {
   return (
     <Layout>
       <div className="screen map-screen">
-        <Map pickup={pickup} destination={destination} />
+        <Map useCurrentLocation={false} pickup={pickup} destination={destination} />
         <div className="booking-sheet">
           <div className="trip-card" style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 20, boxShadow: '0 12px 30px rgba(24, 12, 48, 0.08)' }}>
             <div className="trip-top">

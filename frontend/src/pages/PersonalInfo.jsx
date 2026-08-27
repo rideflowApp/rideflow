@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import Layout from '../components/Layout';
-import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import PhoneInput from '../components/PhoneInput';
 
 export default function PersonalInfo() {
   const { user, login } = useAuth();
@@ -55,9 +55,8 @@ export default function PersonalInfo() {
   };
 
   return (
-    <Layout>
+    <Layout title="Personal Info">
       <div className="page">
-        <Navbar title="Personal Info" />
 
         <form className="form" onSubmit={save}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 8 }}>
@@ -102,10 +101,7 @@ export default function PersonalInfo() {
 
           <div>
             <label>Phone</label>
-            <input
-              value={form.phone}
-              onChange={(event) => updateField('phone', event.target.value)}
-            />
+            <PhoneInput value={form.phone} onChange={(phone) => updateField('phone', phone)} />
           </div>
 
           <div>

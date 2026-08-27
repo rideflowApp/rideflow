@@ -1,1 +1,3 @@
-import {useEffect} from 'react'; import Layout from '../components/Layout'; import Map from '../components/Map'; import {LoaderCircle} from 'lucide-react'; export default function FindingDriver(){useEffect(()=>{},[]);return <Layout><div className="screen map-screen"><Map route/><div className="center-sheet"><div className="loader"><LoaderCircle size={42}/></div><h2>Finding you a driver</h2><p>Please wait while we find the best driver for you.</p></div></div></Layout>}
+import DriverSelection from './DriverSelection';
+
+export default DriverSelection;

@@ -92,7 +92,7 @@ export default function PassengerTrip() {
   return (
     <Layout>
       <div className="screen map-screen">
-        <Map pickup={trip?.pickup?.coordinates ? [trip.pickup.coordinates.latitude, trip.pickup.coordinates.longitude] : undefined} destination={trip?.destination?.coordinates ? [trip.destination.coordinates.latitude, trip.destination.coordinates.longitude] : null} driver={driverLocation ? [driverLocation.latitude, driverLocation.longitude] : null} />
+        <Map useCurrentLocation={false} pickup={trip?.pickup?.coordinates ? [trip.pickup.coordinates.latitude, trip.pickup.coordinates.longitude] : undefined} destination={trip?.destination?.coordinates ? [trip.destination.coordinates.latitude, trip.destination.coordinates.longitude] : null} driver={driverLocation ? [driverLocation.latitude, driverLocation.longitude] : null} />
         <div className="booking-sheet">
           {notAvailable ? (
             <>

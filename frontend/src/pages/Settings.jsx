@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Addresses from './Addresses';
-import { Bell, Mail, MapPin, Globe, Coins, ShieldCheck, FileText, Info, LogOut } from 'lucide-react';
+import ChangePasswordForm from '../components/ChangePasswordForm';
+import { Bell, Mail, MapPin, Globe, Coins, ShieldCheck, FileText, Info, LogOut, Settings as SettingsIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Settings() {
@@ -19,9 +20,11 @@ export default function Settings() {
   }, [dark]);
 
   if (new URLSearchParams(location.search).get('section') === 'addresses') return <Addresses />;
+  if (new URLSearchParams(location.search).get('section') === 'password') return <Layout><div className="page"><h1>Change password</h1><ChangePasswordForm /></div></Layout>;
 
   const rows = [
-    ...(user?.role === 'driver' ? [['Driver Profile', Settings, '/profile', null, null]] : []),
+    ...(user?.role === 'driver' ? [['Driver Profile', SettingsIcon, '/profile', null, null]] : []),
+    ['Change Password', ShieldCheck, '/settings?section=password', null, null],
     ['Notifications', Bell, 'toggle', notifications, setNotifications],
     ['Email Notifications', Mail, 'toggle', emailNotifications, setEmailNotifications],
     ['Location Access', MapPin, 'While Using', null, null],

@@ -3,14 +3,20 @@ import Driver from "../models/Driver.js";
 import { generateToken } from "../utils/token.js";
 import env from "../config/env.js";
 import { storeImage } from "../utils/fileStorage.js";
+import { normalizePhone } from "../utils/phone.js";
 
 export const register = async (req, res, next) => {
   try {
     const { fullName, email, phone, password, role, driver } = req.body;
+    const normalizedPhone = normalizePhone(phone);
 
     // Validation
     if (!fullName || !email || !phone || !password) {
       return res.status(400).json({ message: "All fields are required" });
+    }
+
+    if (!normalizedPhone) {
+      return res.status(400).json({ message: "Phone must be 9 digits beginning with 6" });
     }
 
     if (fullName.trim().length < 3) {
@@ -31,7 +37,7 @@ export const register = async (req, res, next) => {
     }
 
     // Check if user already exists
-    const existingUser = await User.findOne({ $or: [{ email: email.toLowerCase() }, { phone }] });
+    const existingUser = await User.findOne({ $or: [{ email: email.toLowerCase() }, { phone: normalizedPhone }] });
     if (existingUser) {
       if (existingUser.email === email.toLowerCase()) {
         return res.status(400).json({ message: "Email already registered" });
@@ -44,19 +50,20 @@ export const register = async (req, res, next) => {
     const user = await User.create({
       fullName: fullName.trim(),
       email: email.toLowerCase(),
-      phone,
+      phone: normalizedPhone,
       password,
       role: role || "passenger",
       profilePicture
     });
 
     // If driver role, create driver record
+    let driverProfile = null;
     if (role === "driver" && driver) {
       if (!driver.licenseNumber || !driver.vehiclePlate) {
         return res.status(400).json({ message: "License number and vehicle plate required for drivers" });
       }
 
-      await Driver.create({
+      driverProfile = await Driver.create({
         userId: user._id,
         licenseNumber: driver.licenseNumber,
         vehicle: {
@@ -87,7 +94,8 @@ export const register = async (req, res, next) => {
         profilePicture: user.profilePicture,
         phone: user.phone,
         city: user.city,
-        language: user.language
+        language: user.language,
+        driverApproved: role !== "driver" || Boolean(driverProfile?.isVerified)
       },
       token
     });
@@ -109,8 +117,9 @@ export const login = async (req, res, next) => {
 
     // Find by email or phone and explicitly select password
     const identifier = email.trim();
+    const normalizedIdentifier = normalizePhone(identifier);
     const user = await User.findOne({
-      $or: [{ email: identifier.toLowerCase() }, { phone: identifier }]
+      $or: [{ email: identifier.toLowerCase() }, ...(normalizedIdentifier ? [{ phone: normalizedIdentifier }] : [])]
     }).select("+password");
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ message: "Invalid credentials" });
@@ -120,6 +129,7 @@ export const login = async (req, res, next) => {
       return res.status(403).json({ message: "Account is inactive" });
     }
 
+    const driverProfile = user.role === "driver" ? await Driver.findOne({ userId: user._id }).select("isVerified") : null;
     const token = generateToken(user._id);
 
     res.json({
@@ -133,7 +143,8 @@ export const login = async (req, res, next) => {
         phone: user.phone,
         city: user.city,
         language: user.language,
-        profilePicture: user.profilePicture
+        profilePicture: user.profilePicture,
+        driverApproved: user.role !== "driver" || Boolean(driverProfile?.isVerified)
       },
       token
     });
@@ -165,14 +176,41 @@ export const getProfile = async (req, res, next) => {
   }
 };
 
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: "Current and new passwords are required" });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: "New password must be at least 6 characters" });
+    }
+
+    const user = await User.findById(req.userId).select("+password");
+    if (!user || !(await user.comparePassword(currentPassword))) {
+      return res.status(401).json({ message: "Current password is incorrect" });
+    }
+
+    user.password = newPassword;
+    await user.save();
+    res.json({ message: "Password changed successfully" });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateProfile = async (req, res, next) => {
   try {
     const { fullName, email, phone, city, language, profilePicture } = req.body;
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) {
+      return res.status(400).json({ message: "Phone must be 9 digits beginning with 6" });
+    }
     const storedProfilePicture = await storeImage(profilePicture, req);
 
     const user = await User.findByIdAndUpdate(
       req.userId,
-      { fullName, email, phone, city, language, profilePicture: storedProfilePicture },
+      { fullName, email, phone: normalizedPhone, city, language, profilePicture: storedProfilePicture },
       { new: true }
     );
 

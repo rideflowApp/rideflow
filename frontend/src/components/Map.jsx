@@ -3,8 +3,6 @@ import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap, useMapE
 import "leaflet/dist/leaflet.css";
 
 const YAOUNDE = [3.848, 11.502];
-const CAMEROON_BOUNDS = [[1.65, 8.45], [13.1, 16.25]];
-
 function straightLineDistanceKm(first, second) {
 	const earthRadiusKm = 6371;
 	const latitudeDelta = (second[0] - first[0]) * Math.PI / 180;
@@ -23,6 +21,14 @@ function FitRoute({ points }) {
 	return null;
 }
 
+function RecenterMap({ center }) {
+	const map = useMap();
+	useEffect(() => {
+		if (center) map.setView(center, map.getZoom(), { animate: true });
+	}, [center, map]);
+	return null;
+}
+
 function MapPanControls() {
 	const map = useMap();
 	const pan = (x, y) => map.panBy([x, y], { animate: true, duration: 0.25 });
@@ -37,7 +43,7 @@ function MapClickHandler({ onMapClick }) {
 	return null;
 }
 
-export default function Map({ pickup = [3.87, 11.51], destination = null, driver, onRouteInfo, onLocationChange, onMapClick, useCurrentLocation = true }) {
+export default function Map({ pickup = [3.87, 11.51], destination = null, driver, onRouteInfo, onLocationChange, onLocationResolved, onMapClick, useCurrentLocation = true }) {
 	const [currentLocation, setCurrentLocation] = useState(null);
 	const [locationResolved, setLocationResolved] = useState(!useCurrentLocation);
 	const [route, setRoute] = useState([]);
@@ -49,15 +55,22 @@ export default function Map({ pickup = [3.87, 11.51], destination = null, driver
 	const destinationLongitude = destination?.[1];
 
 	useEffect(() => {
-		if (!useCurrentLocation || !navigator.geolocation) return;
+		if (!useCurrentLocation || !navigator.geolocation) {
+			onLocationResolved?.(true);
+			return;
+		}
 		navigator.geolocation.getCurrentPosition(
 			({ coords }) => {
 				const location = [coords.latitude, coords.longitude];
 				setCurrentLocation(location);
 				setLocationResolved(true);
+				onLocationResolved?.(true);
 				onLocationChange?.(location);
 			},
-			() => setLocationResolved(true),
+			() => {
+				setLocationResolved(true);
+				onLocationResolved?.(true);
+			},
 			{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
 		);
 	}, [useCurrentLocation]);
@@ -74,6 +87,7 @@ export default function Map({ pickup = [3.87, 11.51], destination = null, driver
 			onRouteInfo?.(null);
 			return undefined;
 		}
+		onRouteInfo?.(null);
 		const coordinates = `${pickupLongitude},${pickupLatitude};${destinationLongitude},${destinationLatitude}`;
 		const controller = new AbortController();
 		fetch(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&alternatives=true&continue_straight=false`, { signal: controller.signal })
@@ -86,8 +100,7 @@ export default function Map({ pickup = [3.87, 11.51], destination = null, driver
 				const selectedRoute = data.routes.reduce((shortestRoute, candidateRoute) => candidateRoute.distance < shortestRoute.distance ? candidateRoute : shortestRoute);
 				const directDistanceKm = straightLineDistanceKm(activePickup, destination);
 				const routedDistanceKm = selectedRoute.distance / 1000;
-				const isUnreasonableShortTripDetour = directDistanceKm < 2 && routedDistanceKm > directDistanceKm * 3;
-				if (isUnreasonableShortTripDetour) {
+				if (routedDistanceKm > directDistanceKm * 2.5) {
 					setRoute([activePickup, destination]);
 					onRouteInfo?.({ distanceKm: Number(directDistanceKm.toFixed(1)), durationMin: Math.max(1, Math.ceil(directDistanceKm * 3)) });
 					return;
@@ -104,5 +117,5 @@ export default function Map({ pickup = [3.87, 11.51], destination = null, driver
 	}, [currentLocation, destination, destinationLatitude, destinationLongitude, locationResolved, onRouteInfo, pickupLatitude, pickupLongitude, useCurrentLocation]);
 
 	const visiblePoints = route.length > 1 ? route : destination ? [activePickup, destination] : [activePickup];
-	return <div className="map" style={{ height: "100%", width: "100%", zIndex: 0 }}><MapContainer center={activePickup || YAOUNDE} zoom={13} minZoom={6} maxZoom={18} maxBounds={CAMEROON_BOUNDS} maxBoundsViscosity={1} scrollWheelZoom className="leaflet-map" style={{ height: "100%", width: "100%" }}><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><FitRoute points={visiblePoints}/><MapPanControls/><MapClickHandler onMapClick={onMapClick}/>{route.length > 1 && <Polyline positions={route} pathOptions={{ color: "#6737e8", weight: 5 }}/>}<CircleMarker center={activePickup} radius={10} pathOptions={{ color: "#fff", weight: 3, fillColor: "#36c879", fillOpacity: 1 }}><Popup>{currentLocation ? "Your current location" : "Selected address"}</Popup></CircleMarker>{destination && <CircleMarker center={destination} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: "#ef5350", fillOpacity: 1 }}><Popup>Destination</Popup></CircleMarker>}{driverPoint && <CircleMarker center={driverPoint} radius={8} pathOptions={{ color: "#fff", weight: 3, fillColor: "#1d72f3", fillOpacity: 1 }}><Popup>Driver location</Popup></CircleMarker>}</MapContainer></div>;
+	return <div className="map" style={{ height: "100%", width: "100%", zIndex: 0 }}><MapContainer center={activePickup || YAOUNDE} zoom={13} minZoom={2} maxZoom={20} scrollWheelZoom className="leaflet-map" style={{ height: "100%", width: "100%" }}><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.de/{z}/{x}/{y}.png" subdomains="abc"/><RecenterMap center={currentLocation}/><FitRoute points={visiblePoints}/><MapPanControls/><MapClickHandler onMapClick={onMapClick}/>{route.length > 1 && <Polyline positions={route} pathOptions={{ color: "#6737e8", weight: 5 }}/>}<CircleMarker center={activePickup} radius={10} pathOptions={{ color: "#fff", weight: 3, fillColor: "#36c879", fillOpacity: 1 }}><Popup>{currentLocation ? "Your current location" : "Selected address"}</Popup></CircleMarker>{destination && <CircleMarker center={destination} radius={9} pathOptions={{ color: "#fff", weight: 3, fillColor: "#ef5350", fillOpacity: 1 }}><Popup>Destination</Popup></CircleMarker>}{driverPoint && <CircleMarker center={driverPoint} radius={8} pathOptions={{ color: "#fff", weight: 3, fillColor: "#1d72f3", fillOpacity: 1 }}><Popup>Driver location</Popup></CircleMarker>}</MapContainer></div>;
 }

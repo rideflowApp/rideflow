@@ -2,11 +2,11 @@ import Trip from "../models/Trip.js";
 import Driver from "../models/Driver.js";
 import User from "../models/User.js";
 import { calculateFare } from "../utils/fare.js";
-import { requestTripNotification } from "../services/tripService.js";
+import { calculateRoute } from "../services/tripService.js";
 
 export const createTrip = async (req, res, next) => {
   try {
-    const { pickup, destination, driverId, distanceKm, durationMin, rideType, paymentMethod } =
+    const { pickup, destination, driverId, rideType, paymentMethod } =
       req.body;
 
     if (!["mtn_momo", "orange_money"].includes(paymentMethod)) {
@@ -14,14 +14,13 @@ export const createTrip = async (req, res, next) => {
     }
 
     const selectedDriver = driverId
-      ? await Driver.findOne({ userId: driverId, isOnline: true, isVerified: true })
+      ? await Driver.findOne({ userId: driverId, isVerified: true })
       : null;
     const perKmRate = rideType === "lux"
       ? selectedDriver?.pricing?.vipPerKm
       : selectedDriver?.pricing?.economyPerKm;
-    const fareAmount = perKmRate
-      ? Math.ceil(distanceKm * perKmRate)
-      : calculateFare(distanceKm, durationMin, rideType);
+    const { distanceKm, durationMin } = await calculateRoute(pickup, destination);
+    const fareAmount = calculateFare(distanceKm, durationMin, rideType, perKmRate || undefined);
 
     const trip = await Trip.create({
       passengerId: req.userId,
@@ -36,12 +35,27 @@ export const createTrip = async (req, res, next) => {
       status: "requested"
     });
 
-    await requestTripNotification(trip, req.io);
-
     res.status(201).json({
       message: "Trip created",
       trip
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const estimateTripFare = async (req, res, next) => {
+  try {
+    const { driverId, pickup, destination, rideType } = req.body;
+    const selectedDriver = driverId
+      ? await Driver.findOne({ userId: driverId, isVerified: true })
+      : null;
+    const perKmRate = rideType === "lux"
+      ? selectedDriver?.pricing?.vipPerKm
+      : selectedDriver?.pricing?.economyPerKm;
+    const { distanceKm, durationMin } = await calculateRoute(pickup, destination);
+    const fareAmount = calculateFare(distanceKm, durationMin, rideType, perKmRate || undefined);
+    res.json({ fareAmount, distanceKm, durationMin });
   } catch (error) {
     next(error);
   }

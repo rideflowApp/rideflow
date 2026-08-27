@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import PhoneInput from "../components/PhoneInput";
 export default function Register() {
   const [role, setRole] = useState("passenger");
   const [f, setF] = useState({
@@ -55,7 +56,7 @@ export default function Register() {
       };
       const { data } = await api.post("/auth/register", body);
       login(data.user, data.token);
-      nav(role === "driver" ? "/driver" : "/home");
+      nav(role === "driver" && !data.user.driverApproved ? "/driver" : "/home");
     } catch (err) {
       setError(err.response?.data?.message || "Registration failed");
     }
@@ -93,11 +94,7 @@ export default function Register() {
             value={f.email}
             onChange={(v) => setF({ ...f, email: v })}
           />
-          <Field
-            label="Phone Number"
-            value={f.phone}
-            onChange={(v) => setF({ ...f, phone: v })}
-          />
+          <label>Phone Number<PhoneInput value={f.phone} onChange={(phone) => setF({ ...f, phone })} /></label>
           {role === "driver" && (
             <>
               <Field

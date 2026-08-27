@@ -16,7 +16,9 @@ export default function Login() {
     try {
       const { data } = await api.post('/auth/login', form);
       login(data.user, data.token);
-      const destination = data.user.role === 'driver' ? '/driver' : data.user.role === 'admin' ? '/admin' : '/home';
+      const destination = data.user.role === 'driver'
+        ? '/driver'
+        : data.user.role === 'admin' ? '/admin' : '/home';
       navigate(destination);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Unable to login');

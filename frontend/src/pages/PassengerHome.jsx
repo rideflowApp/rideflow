@@ -3,13 +3,35 @@ import Icon from '../components/Icon';
 import Map from '../components/Map';
 import Layout from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function PassengerHome() {
   const { user } = useAuth();
   const firstName = user?.fullName?.split(' ')[0] || 'there';
   const [addresses] = useState(() => JSON.parse(localStorage.getItem('rideflow_addresses') || '{"home":"","work":"","school":""}'));
+  const [savedDestinationPoint, setSavedDestinationPoint] = useState(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const savedAddress = ['home', 'work', 'school'].map((key) => addresses[key]?.trim()).find(Boolean);
+    if (!savedAddress) return undefined;
+
+    let cancelled = false;
+    const loadSavedDestination = async () => {
+      try {
+        const params = new URLSearchParams({ format: 'jsonv2', q: `${savedAddress}, Cameroon`, countrycodes: 'cm', limit: '1' });
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+        if (!response.ok) throw new Error('Saved address lookup failed');
+        const results = await response.json();
+        if (!cancelled && results[0]) setSavedDestinationPoint([Number(results[0].lat), Number(results[0].lon)]);
+      } catch {
+        if (!cancelled) setSavedDestinationPoint(null);
+      }
+    };
+
+    loadSavedDestination();
+    return () => { cancelled = true; };
+  }, [addresses]);
 
   const chooseSavedDestination = (address) => {
     if (address) navigate('/booking', { state: { savedDestination: address } });
@@ -19,7 +41,7 @@ export default function PassengerHome() {
   return (
     <Layout>
       <div className="screen map-screen">
-        <Map pickup={[3.87, 11.51]} destination={[3.86, 11.52]} />
+        <Map destination={savedDestinationPoint} />
 
         <button type="button" className="map-menu" aria-label="Open menu" style={{ zIndex: 1000 }}>
           <Icon name="menu" size={20} />

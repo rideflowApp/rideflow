@@ -1,6 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
+import PhoneInput from '../components/PhoneInput';
+import api from '../lib/api';
+
+const pickupLabel = (data, point) => {
+  const address = data.address || {};
+  return address.amenity || address.building || address.shop || address.road || address.neighbourhood || address.suburb || address.city_district || address.city || address.town || address.village || `${point[0].toFixed(5)}, ${point[1].toFixed(5)}`;
+};
 
 export default function PaymentCheckout() {
   const { state } = useLocation();
@@ -8,28 +15,89 @@ export default function PaymentCheckout() {
   const [paymentMethod, setPaymentMethod] = useState(state?.paymentMethod || 'mtn_momo');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [paymentInstruction, setPaymentInstruction] = useState('');
+  const [pendingCharge, setPendingCharge] = useState(null);
   const methodLabel = paymentMethod === 'orange_money' ? 'Orange Money' : 'MTN MoMo';
-  const fare = Number(state?.fareAmount || 0);
+  const [fare, setFare] = useState(Number(state?.fareAmount || 0));
+  const [fareLoading, setFareLoading] = useState(Boolean(state?.selectedDriver && state?.routeInfo));
 
-  const confirmPayment = (event) => {
+  const lookupPickupAddress = async (point) => {
+    try {
+      const params = new URLSearchParams({ format: 'jsonv2', lat: point[0], lon: point[1] });
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`);
+      if (!response.ok) throw new Error('Pickup lookup failed');
+      const data = await response.json();
+      return pickupLabel(data, point);
+    } catch {
+      return `${point[0].toFixed(5)}, ${point[1].toFixed(5)}`;
+    }
+  };
+
+  useEffect(() => {
+    if (!state?.selectedDriver || !state?.routeInfo) return;
+    const driverId = state.selectedDriver.userId?._id || state.selectedDriver.userId;
+    api.post('/trips/estimate', {
+      driverId: typeof driverId === 'object' ? driverId._id : driverId,
+      pickup: { coordinates: { latitude: state.pickupLocation[0], longitude: state.pickupLocation[1] } },
+      destination: { coordinates: { latitude: state.destinationPoint[0], longitude: state.destinationPoint[1] } },
+      rideType: state.serviceTier,
+    }).then(({ data }) => setFare(Number(data.fareAmount || 0))).catch(() => {}).finally(() => setFareLoading(false));
+  }, [state]);
+
+  useEffect(() => {
+    if (!pendingCharge) return undefined;
+    const checkPayment = () => api.post('/payments/verify', { paymentId: pendingCharge.paymentId, chargeId: pendingCharge.chargeId })
+      .then(({ data }) => {
+        sessionStorage.removeItem('rideflow_pending_payment');
+        navigate('/trip', { replace: true, state: { trip: data.trip, driver: state.selectedDriver } });
+      })
+      .catch((requestError) => {
+        if (requestError.response?.status !== 202) setError(requestError.response?.data?.message || 'Payment verification failed.');
+      });
+    const interval = window.setInterval(checkPayment, 5000);
+    return () => window.clearInterval(interval);
+  }, [navigate, pendingCharge, state.selectedDriver]);
+
+  const confirmPayment = async (event) => {
     event.preventDefault();
-    if (!/^\+?[0-9\s]{8,15}$/.test(phone.trim())) {
-      setError('Enter a valid mobile money phone number.');
+    if (!/^6\d{8}$/.test(phone)) {
+      setError('Enter 9 digits beginning with 6.');
       return;
     }
-    navigate('/booking', {
-      state: {
-        savedDestination: state.destination,
-        destinationPoint: state.destinationPoint,
-        routeInfo: state.routeInfo,
-        pickupLocation: state.pickupLocation,
-        selectedDriver: state.selectedDriver,
-        serviceTier: state.serviceTier,
+    setLoading(true);
+    setError('');
+    try {
+      const point = state.destinationPoint;
+      const pickupAddress = state.pickupAddress && state.pickupAddress !== 'Current location'
+        ? state.pickupAddress
+        : await lookupPickupAddress(state.pickupLocation);
+      const { data } = await api.post('/trips', {
+        pickup: { address: pickupAddress, coordinates: { latitude: state.pickupLocation[0], longitude: state.pickupLocation[1] } },
+        destination: { address: `${state.destination}, Cameroon`, coordinates: { latitude: point[0], longitude: point[1] } },
+        driverId: state.selectedDriver.userId?._id || state.selectedDriver.userId,
+        rideType: state.serviceTier,
         paymentMethod,
-        paymentConfirmed: true,
-        paymentPhone: phone.trim(),
-      },
-    });
+      });
+      const paymentResponse = await api.post('/payments/initialize', {
+        tripId: data.trip._id,
+        phoneNumber: phone.trim(),
+      });
+      sessionStorage.setItem('rideflow_pending_payment', JSON.stringify({ paymentId: paymentResponse.data.paymentId, driver: state.selectedDriver }));
+      if (paymentResponse.data.paymentLink) {
+        window.location.assign(paymentResponse.data.paymentLink);
+      } else if (paymentResponse.data.chargeId) {
+        setPaymentInstruction(paymentResponse.data.paymentInstruction || 'Approve the payment request on your phone.');
+        setPendingCharge({ paymentId: paymentResponse.data.paymentId, chargeId: paymentResponse.data.chargeId });
+        setLoading(false);
+      } else {
+        throw new Error('Flutterwave did not return a payment action.');
+      }
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || 'Could not create booking.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -40,11 +108,12 @@ export default function PaymentCheckout() {
         <div className="payment-choice-grid">
           {[['mtn_momo', 'MTN MoMo', 'Pay with MTN Mobile Money'], ['orange_money', 'Orange Money', 'Pay with Orange Money']].map(([value, label, description]) => <button key={value} type="button" className={paymentMethod === value ? 'selected' : ''} onClick={() => { setPaymentMethod(value); setError(''); }}><strong>{label}</strong><small>{description}</small></button>)}
         </div>
-        <div className="payment-summary"><span>Calculated fare</span><strong>FCFA {fare.toLocaleString()}</strong></div>
+        <div className="payment-summary"><span>Calculated fare</span><strong>{fareLoading ? 'Calculating...' : `FCFA ${fare.toLocaleString()}`}</strong></div>
+        {paymentInstruction && <p className="muted">{paymentInstruction}</p>}
         <form className="form" onSubmit={confirmPayment}>
-          <label>{methodLabel} phone number<input value={phone} onChange={(event) => { setPhone(event.target.value); setError(''); }} placeholder="+237 6 00 00 00 00" inputMode="tel" required /></label>
+          <label>{methodLabel} phone number<PhoneInput value={phone} onChange={(value) => { setPhone(value); setError(''); }} /></label>
           {error && <p className="error">{error}</p>}
-          <button type="submit" className="btn primary full">Confirm payment</button>
+          <button type="submit" className="btn primary full" disabled={loading || fareLoading}>{loading ? 'Opening trip...' : 'Confirm payment'}</button>
           <button type="button" className="btn secondary full" onClick={() => navigate('/booking')}>Cancel</button>
         </form>
       </div>

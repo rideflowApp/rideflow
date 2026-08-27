@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 import api from '../lib/api';
 import { Pencil } from 'lucide-react';
+import PhoneInput from '../components/PhoneInput';
 
 const emptyForm = {
   fullName: '',
@@ -127,7 +128,7 @@ export default function DriverProfile() {
         <form onSubmit={submit} className="form" style={{ background: '#fff', border: '1px solid #ece7f8', borderRadius: 18, padding: 22 }}>
           <h2>Personal information</h2>
           <Field label="Full name" value={form.fullName} onChange={(value) => update(null, 'fullName', value)} />
-          <Field label="Phone" value={form.phone} onChange={(value) => update(null, 'phone', value)} />
+          <label>Phone<PhoneInput value={form.phone} onChange={(phone) => update(null, 'phone', phone)} /></label>
           <ImageField label="Profile picture" value={form.profilePicture} onChange={(file) => readImage(null, 'profilePicture', file)} />
 
           <h2>License</h2>

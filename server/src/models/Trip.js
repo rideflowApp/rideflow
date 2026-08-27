@@ -65,6 +65,18 @@ const tripSchema = new mongoose.Schema(
       required: true
     },
 
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "successful", "failed"],
+      default: "pending"
+    },
+
+    paymentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Payment",
+      default: null
+    },
+
     status: {
       type: String,
       enum: [
