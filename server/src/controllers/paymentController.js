@@ -198,3 +198,41 @@ export const verifyPayment = async (req, res, next) => {
     next(error);
   }
 };
+
+export const skipPayment = async (req, res, next) => {
+  try {
+    if (!env.ALLOW_PAYMENT_BYPASS) {
+      return res.status(403).json({ message: "Payment bypass is disabled" });
+    }
+
+    const trip = await Trip.findOne({ _id: req.body.tripId, passengerId: req.userId });
+    if (!trip) return res.status(404).json({ message: "Trip not found" });
+    if (trip.status === "cancelled") return res.status(400).json({ message: "Cancelled trips cannot be skipped" });
+
+    const payment = await Payment.findOneAndUpdate(
+      { tripId: trip._id },
+      {
+        passengerId: req.userId,
+        amount: trip.fareAmount,
+        currency: "XAF",
+        paymentMethod: trip.paymentMethod,
+        txRef: `bypass-${trip._id}-${Date.now()}`,
+        status: "successful",
+        providerStatus: "bypassed",
+        paidAt: new Date()
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+
+    if (trip.paymentStatus !== "successful") {
+      trip.paymentStatus = "successful";
+      trip.paymentId = payment._id;
+      await trip.save();
+      await requestTripNotification(trip, req.io);
+    }
+
+    res.json({ message: "Payment skipped for development", payment, trip });
+  } catch (error) {
+    next(error);
+  }
+};

@@ -59,6 +59,20 @@ export default function PaymentCheckout() {
     return () => window.clearInterval(interval);
   }, [navigate, pendingCharge, state.selectedDriver]);
 
+  const createTrip = async () => {
+      const point = state.destinationPoint;
+      const pickupAddress = state.pickupAddress && state.pickupAddress !== 'Current location'
+        ? state.pickupAddress
+        : await lookupPickupAddress(state.pickupLocation);
+      return api.post('/trips', {
+        pickup: { address: pickupAddress, coordinates: { latitude: state.pickupLocation[0], longitude: state.pickupLocation[1] } },
+        destination: { address: `${state.destination}, Cameroon`, coordinates: { latitude: point[0], longitude: point[1] } },
+        driverId: state.selectedDriver.userId?._id || state.selectedDriver.userId,
+        rideType: state.serviceTier,
+        paymentMethod,
+      });
+  };
+
   const confirmPayment = async (event) => {
     event.preventDefault();
     if (!/^6\d{8}$/.test(phone)) {
@@ -68,17 +82,7 @@ export default function PaymentCheckout() {
     setLoading(true);
     setError('');
     try {
-      const point = state.destinationPoint;
-      const pickupAddress = state.pickupAddress && state.pickupAddress !== 'Current location'
-        ? state.pickupAddress
-        : await lookupPickupAddress(state.pickupLocation);
-      const { data } = await api.post('/trips', {
-        pickup: { address: pickupAddress, coordinates: { latitude: state.pickupLocation[0], longitude: state.pickupLocation[1] } },
-        destination: { address: `${state.destination}, Cameroon`, coordinates: { latitude: point[0], longitude: point[1] } },
-        driverId: state.selectedDriver.userId?._id || state.selectedDriver.userId,
-        rideType: state.serviceTier,
-        paymentMethod,
-      });
+      const { data } = await createTrip();
       const paymentResponse = await api.post('/payments/initialize', {
         tripId: data.trip._id,
         phoneNumber: phone.trim(),
@@ -100,6 +104,20 @@ export default function PaymentCheckout() {
     }
   };
 
+  const skipPayment = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await createTrip();
+      const response = await api.post('/payments/skip', { tripId: data.trip._id });
+      navigate('/trip', { state: { trip: response.data.trip, driver: state.selectedDriver } });
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || requestError.message || 'Could not skip payment.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="page payment-checkout-page">
@@ -114,6 +132,7 @@ export default function PaymentCheckout() {
           <label>{methodLabel} phone number<PhoneInput value={phone} onChange={(value) => { setPhone(value); setError(''); }} /></label>
           {error && <p className="error">{error}</p>}
           <button type="submit" className="btn primary full" disabled={loading || fareLoading}>{loading ? 'Opening trip...' : 'Confirm payment'}</button>
+          <button type="button" className="btn secondary full" onClick={skipPayment} disabled={loading || fareLoading}>Skip payment for now</button>
           <button type="button" className="btn secondary full" onClick={() => navigate('/booking')}>Cancel</button>
         </form>
       </div>
