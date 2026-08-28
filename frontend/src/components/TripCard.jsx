@@ -11,7 +11,8 @@ export default function TripCard({ trip }) {
 	const [selectedStatus, setSelectedStatus] = useState(trip.status || "requested");
 	const [updating, setUpdating] = useState(false);
 	const status = currentStatus;
-	const statusLabel = status.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+	const passengerStatus = ["driver_arriving", "passenger_picked_up"].includes(status) ? "accepted" : status;
+	const statusLabel = (user?.role === "passenger" ? passengerStatus : status).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 	const date = trip.createdAt ? new Date(trip.createdAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Date unavailable";
 	const fare = typeof trip.fareAmount === "number" ? `FCFA ${trip.fareAmount.toLocaleString()}` : "Fare unavailable";
 	const nextStatus = { requested: "accepted", accepted: "driver_arriving", driver_arriving: "passenger_picked_up", passenger_picked_up: "in_transit", in_transit: "pending_passenger_confirmation" }[status];

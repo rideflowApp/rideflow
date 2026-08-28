@@ -3,7 +3,7 @@ import Layout from "../components/Layout";
 import TripCard from "../components/TripCard";
 import api from "../lib/api";
 
-const filters = ["all", "requested", "accepted", "driver_arriving", "passenger_picked_up", "in_transit", "pending_passenger_confirmation", "completed", "cancelled"];
+const filters = ["all", "requested", "accepted", "in_transit", "pending_passenger_confirmation", "completed", "cancelled"];
 
 export default function TripHistory() {
 	const [trips, setTrips] = useState([]);

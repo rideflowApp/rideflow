@@ -117,7 +117,7 @@ export default function PassengerTrip() {
               </div>}
               <p className="muted">{status === 'requested' ? 'We are waiting for the selected driver to accept your trip.' : 'Your trip status is updated automatically.'}</p>
               {status === 'pending_passenger_confirmation' && <div style={{ background: '#fff8e8', border: '1px solid #f2dfb7', borderRadius: 12, padding: 14, margin: '14px 0' }}><strong>Have you arrived?</strong><p className="muted" style={{ margin: '5px 0 12px' }}>The driver marked this trip as finished. Confirm that you reached your destination.</p><button type="button" className="btn primary full" onClick={confirmCompletion} disabled={confirmingCompletion}>{confirmingCompletion ? 'Confirming...' : 'Confirm trip completion'}</button></div>}
-              <StatusTimeline current={status} />
+              <StatusTimeline current={status} audience="passenger" />
               {trip?.fareAmount > 0 && <div className="metrics"><div><b>FCFA {Number(trip.fareAmount).toLocaleString()}</b><small>Fare</small></div><div><b>{trip.distanceKm} km</b><small>Distance</small></div><div><b>{trip.durationMin} min</b><small>Estimate</small></div></div>}
             </>
           )}

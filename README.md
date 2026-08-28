@@ -157,7 +157,6 @@ Distance and duration are derived on the server from pickup and destination coor
 | --- | --- | --- |
 | `POST` | `/api/payments/initialize` | Create a Flutterwave V4 customer, payment method, and charge |
 | `POST` | `/api/payments/verify` | Retrieve and verify a Flutterwave charge |
-| `POST` | `/api/payments/skip` | Development-only payment bypass |
 
 ### Admin endpoints
 
@@ -296,9 +295,6 @@ FLUTTERWAVE_ENCRYPTION_KEY=your_encryption_key
 FLUTTERWAVE_API_URL=https://developersandbox-api.flutterwave.com
 FLUTTERWAVE_TOKEN_URL=https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token
 FLUTTERWAVE_REDIRECT_URL=http://localhost:5173/payment/callback
-
-# Development only. Never enable this in production.
-ALLOW_PAYMENT_BYPASS=true
 ```
 
 ### Start the backend
@@ -441,15 +437,9 @@ OAuth authentication may succeed while the V4 API rejects the request. Confirm t
 
 Mobile-money payments can be asynchronous. The customer must authorize the request on the phone. The frontend polls the verification endpoint for push payments. Production should also configure Flutterwave webhooks for delayed status updates.
 
-### Payment bypass
+### Payment enforcement
 
-For local development only, set:
-
-```env
-ALLOW_PAYMENT_BYPASS=true
-```
-
-Then restart the backend. The bypass is protected by the server flag and must never be enabled in production.
+Trips remain pending until Flutterwave returns a successful charge matching the trip amount, currency, reference, and customer. Drivers cannot accept an unpaid trip.
 
 ## Security Notes
 

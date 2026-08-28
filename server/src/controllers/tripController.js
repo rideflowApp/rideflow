@@ -114,6 +114,10 @@ export const acceptTrip = async (req, res, next) => {
       return res.status(400).json({ message: "Trip cannot be accepted" });
     }
 
+    if (trip.paymentStatus !== "successful") {
+      return res.status(402).json({ message: "Payment must be verified before accepting this trip" });
+    }
+
     if (trip.driverId && String(trip.driverId) !== String(req.userId)) {
       return res.status(403).json({ message: "This trip was assigned to another driver" });
     }

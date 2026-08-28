@@ -1,1 +1,9 @@
-const stages=[['requested','Requested'],['accepted','Accepted'],['driver_arriving','Driver Arriving'],['passenger_picked_up','Picked Up'],['in_transit','In Transit'],['pending_passenger_confirmation','Awaiting Confirmation'],['completed','Completed']]; export default function StatusTimeline({current='in_transit'}){const i=stages.findIndex(s=>s[0]===current); return <div className="timeline">{stages.map(([key,label],idx)=><div className={`timeline-step ${idx<=i?'done':''}`} key={key}><span>{idx<i?'✓':idx+1}</span><small>{label}</small></div>)}</div>}
+const stages=[['requested','Requested'],['accepted','Accepted'],['driver_arriving','Driver Arriving'],['passenger_picked_up','Picked Up'],['in_transit','In Transit'],['pending_passenger_confirmation','Awaiting Confirmation'],['completed','Completed']];
+const passengerStages=stages.filter(([key])=>!['driver_arriving','passenger_picked_up'].includes(key));
+
+export default function StatusTimeline({current='in_transit', audience='driver'}){
+	const visibleStages=audience==='passenger' ? passengerStages : stages;
+	const normalizedCurrent=['driver_arriving','passenger_picked_up'].includes(current) ? 'accepted' : current;
+	const currentIndex=visibleStages.findIndex(([key])=>key===normalizedCurrent);
+	return <div className="timeline">{visibleStages.map(([key,label],idx)=><div className={`timeline-step ${idx<=currentIndex?'done':''}`} key={key}><span>{idx<currentIndex?'✓':idx+1}</span><small>{label}</small></div>)}</div>;
+}

@@ -104,20 +104,6 @@ export default function PaymentCheckout() {
     }
   };
 
-  const skipPayment = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const { data } = await createTrip();
-      const response = await api.post('/payments/skip', { tripId: data.trip._id });
-      navigate('/trip', { state: { trip: response.data.trip, driver: state.selectedDriver } });
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || 'Could not skip payment.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <Layout>
       <div className="page payment-checkout-page">
@@ -132,7 +118,6 @@ export default function PaymentCheckout() {
           <label>{methodLabel} phone number<PhoneInput value={phone} onChange={(value) => { setPhone(value); setError(''); }} /></label>
           {error && <p className="error">{error}</p>}
           <button type="submit" className="btn primary full" disabled={loading || fareLoading}>{loading ? 'Opening trip...' : 'Confirm payment'}</button>
-          <button type="button" className="btn secondary full" onClick={skipPayment} disabled={loading || fareLoading}>Skip payment for now</button>
           <button type="button" className="btn secondary full" onClick={() => navigate('/booking')}>Cancel</button>
         </form>
       </div>
